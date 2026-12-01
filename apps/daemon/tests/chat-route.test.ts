@@ -1107,6 +1107,12 @@ process.stdin.on('end', () => {
     await fsp.writeFile(profilesFile, JSON.stringify({
       agents: [
         { id: 'team-byok', name: 'Team BYOK', baseAgent: 'byok-opencode' },
+        {
+          id: 'team-byok-long',
+          name: 'Team BYOK (long output)',
+          baseAgent: 'byok-opencode',
+          limits: { output: 65_536 },
+        },
         { id: 'opencode-plain-profile', name: 'Plain OpenCode', baseAgent: 'opencode' },
       ],
     }));
@@ -1117,6 +1123,7 @@ process.stdin.on('end', () => {
     else process.env.OD_AGENT_PROFILES_CONFIG = previousProfilesConfig;
     expect(profiles.map((profile) => profile.id)).toEqual([
       'team-byok',
+      'team-byok-long',
       'opencode-plain-profile',
     ]);
     AGENT_DEFS.push(...profiles);
@@ -1186,7 +1193,7 @@ process.stdin.on('end', () => {
       };
     };
 
-    // Three sequential fake OpenCode runs, each paying the CLI version probe,
+    // Sequential fake OpenCode runs, each paying the CLI version probe,
     // hence the longer timeout on this test.
     try {
       const builtIn = await runOnce('byok-opencode', 'built-in');
@@ -1206,6 +1213,12 @@ process.stdin.on('end', () => {
         expect(run.rawConfig).not.toContain('sk-test-profile');
       }
       expect(profile.config.provider).toEqual(builtIn.config.provider);
+      expect(builtIn.config.provider?.['open-design-byok']?.models?.['example-model']?.limit)
+        .toEqual({ context: 128_000, output: 16_384 });
+
+      const longOutput = await runOnce('team-byok-long', 'long-output');
+      expect(longOutput.config.provider?.['open-design-byok']?.models?.['example-model']?.limit)
+        .toEqual({ context: 128_000, output: 65_536 });
 
       // A profile on the plain OpenCode runtime keeps its own launch path:
       // no BYOK provider entry, no BYOK key, no BYOK model id.
@@ -1218,7 +1231,7 @@ process.stdin.on('end', () => {
         if (index >= 0) AGENT_DEFS.splice(index, 1);
       }
     }
-  }, 90_000);
+  }, 120_000);
 
   it('launches a profile on a non-OpenCode runtime with its base runtime env', async () => {
     const markerDir = await fsp.mkdtemp(join(tmpdir(), 'od-claude-profile-env-'));

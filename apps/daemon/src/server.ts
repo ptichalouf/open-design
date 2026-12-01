@@ -11785,6 +11785,7 @@ export async function startServer({
       ? buildOpenCodeByokProviderConfig(
           byokProvider,
           typeof model === 'string' ? model : null,
+          def.byokModelLimits,
         )
       : null;
     if (runsOpenCodeByok && !byokOpenCodeProvider) {

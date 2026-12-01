@@ -150,6 +150,33 @@ test('local profiles extending byok-opencode inherit the BYOK capability', async
   }
 });
 
+test('BYOK profiles accept model limits and drop invalid ones', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-local-agent-profiles-limits-'));
+  try {
+    await withEnvSnapshot(['OD_AGENT_PROFILES_CONFIG'], async () => {
+      const config = join(dir, 'agents.local.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          agents: [
+            { id: 'long-output', baseAgent: 'byok-opencode', limits: { context: 200_000, output: 65_536 } },
+            { id: 'bad-limits', baseAgent: 'byok-opencode', limits: { context: -1, output: 1.5 } },
+            { id: 'plain-limits', baseAgent: 'opencode', limits: { output: 65_536 } },
+          ],
+        }),
+      );
+      process.env.OD_AGENT_PROFILES_CONFIG = config;
+
+      const profiles = new Map(readLocalAgentProfileDefs().map((def) => [def.id, def]));
+      assert.deepEqual(profiles.get('long-output')?.byokModelLimits, { context: 200_000, output: 65_536 });
+      assert.equal(profiles.get('bad-limits')?.byokModelLimits, undefined);
+      assert.equal(profiles.get('plain-limits')?.byokModelLimits, undefined);
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('local profiles without their own bin resolve the executable like their base runtime', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-local-agent-profiles-bin-'));
   try {

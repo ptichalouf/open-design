@@ -50,9 +50,16 @@ export function opencodeByokModelId(model: string | null | undefined): string | 
   return `${BYOK_OPENCODE_PROVIDER_ID}/${trimmed}`;
 }
 
+/** Model limits a caller may override in the generated provider entry. */
+export interface OpenCodeByokModelLimits {
+  context?: number;
+  output?: number;
+}
+
 export function buildOpenCodeByokProviderConfig(
   provider: ByokChatProviderConfig | null | undefined,
   model: string | null | undefined,
+  limits: OpenCodeByokModelLimits | null | undefined = null,
 ): OpenCodeByokProviderConfig | null {
   if (!provider || typeof provider !== 'object') return null;
   const protocol = provider.protocol;
@@ -96,8 +103,8 @@ export function buildOpenCodeByokProviderConfig(
             // policy is not a persisted claim about the model's capabilities.
             modalities: { input: ['text', 'image'], output: ['text'] },
             limit: {
-              context: DEFAULT_CONTEXT_TOKEN_LIMIT,
-              output: DEFAULT_OUTPUT_TOKEN_LIMIT,
+              context: limits?.context ?? DEFAULT_CONTEXT_TOKEN_LIMIT,
+              output: limits?.output ?? DEFAULT_OUTPUT_TOKEN_LIMIT,
             },
           },
         },

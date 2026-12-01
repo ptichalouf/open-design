@@ -67,6 +67,23 @@ describe('byok-opencode runtime config', () => {
     expect(usesOpenCodeByokProvider(null)).toBe(false);
   });
 
+  it('writes caller-supplied model limits into the provider entry', () => {
+    const provider = { protocol: 'openai' as const, apiKey: 'sk-secret', baseUrl: 'https://llm.example.test/v1' };
+    const limitOf = (out: ReturnType<typeof buildOpenCodeByokProviderConfig>) =>
+      (out?.config.provider as Record<string, { models?: Record<string, { limit?: unknown }> }>)
+        [BYOK_OPENCODE_PROVIDER_ID]?.models?.['example-model']?.limit;
+
+    expect(limitOf(buildOpenCodeByokProviderConfig(provider, 'example-model')))
+      .toEqual({ context: 128_000, output: 16_384 });
+    expect(limitOf(buildOpenCodeByokProviderConfig(provider, 'example-model', { output: 65_536 })))
+      .toEqual({ context: 128_000, output: 65_536 });
+    expect(limitOf(buildOpenCodeByokProviderConfig(
+      provider,
+      'example-model',
+      { context: 200_000, output: 32_000 },
+    ))).toEqual({ context: 200_000, output: 32_000 });
+  });
+
   it('prefixes raw BYOK models with the run-scoped OpenCode provider id', () => {
     expect(opencodeByokModelId('gpt-4o-mini')).toBe('open-design-byok/gpt-4o-mini');
     expect(opencodeByokModelId('open-design-byok/gpt-4o-mini')).toBe('open-design-byok/gpt-4o-mini');

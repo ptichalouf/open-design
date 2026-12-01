@@ -826,6 +826,7 @@ function stripFns(
     authProbe,
     baseAgentId,
     inheritsBaseExecutable,
+    byokModelLimits,
     ...rest
   } = def;
   return rest;

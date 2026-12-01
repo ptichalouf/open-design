@@ -12,6 +12,7 @@ import { DEFAULT_MODEL_OPTION, sanitizeCustomModel } from './models.js';
 import type {
   RuntimeAgentDef,
   RuntimeBuildOptions,
+  RuntimeByokModelLimits,
   RuntimeModelOption,
 } from './types.js';
 
@@ -105,6 +106,31 @@ function normalizeModelOptions(value: unknown): RuntimeModelOption[] | null {
   return out.length > 1 ? out : null;
 }
 
+// Large enough for any current context window, small enough to reject typos
+// such as an extra few zeros before they reach the provider config.
+const MAX_BYOK_TOKEN_LIMIT = 100_000_000;
+
+function normalizeTokenLimit(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value > 0 &&
+    value <= MAX_BYOK_TOKEN_LIMIT
+    ? value
+    : null;
+}
+
+function normalizeByokModelLimits(value: unknown): RuntimeByokModelLimits | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const context = normalizeTokenLimit(raw.context);
+  const output = normalizeTokenLimit(raw.output);
+  const limits: RuntimeByokModelLimits = {
+    ...(context != null ? { context } : {}),
+    ...(output != null ? { output } : {}),
+  };
+  return Object.keys(limits).length > 0 ? limits : null;
+}
+
 function normalizeDefaultModel(value: unknown): string | null {
   return typeof value === 'string' ? sanitizeCustomModel(value) : null;
 }
@@ -168,6 +194,11 @@ function createLocalAgentDef(
   const helpArgs = normalizeStringList(profile.helpArgs);
   const defaultModel = normalizeDefaultModel(profile.defaultModel);
   const { authProbe: baseAuthProbe, ...baseWithoutAuthProbe } = base;
+  // Limits only mean something to a runtime that generates a BYOK provider
+  // entry; other runtimes read their model limits from their own config.
+  const byokModelLimits = base.byokProvider
+    ? normalizeByokModelLimits(profile.limits)
+    : null;
 
   return {
     ...baseWithoutAuthProbe,
@@ -176,6 +207,7 @@ function createLocalAgentDef(
     bin,
     baseAgentId: base.id,
     ...(ownBin == null ? { inheritsBaseExecutable: true } : {}),
+    ...(byokModelLimits ? { byokModelLimits } : {}),
     versionArgs: versionArgs.length > 0 ? versionArgs : base.versionArgs,
     ...(helpArgs.length > 0 ? { helpArgs } : {}),
     fallbackModels,
